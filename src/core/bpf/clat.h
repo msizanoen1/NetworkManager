@@ -16,6 +16,7 @@ struct clat_config {
     struct in_addr  local_v4;
 #endif
     unsigned        pref64_len;
+    bool            is_veth;
 };
 
 #ifndef NKXLAT

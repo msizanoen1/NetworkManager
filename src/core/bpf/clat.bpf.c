@@ -658,6 +658,17 @@ v6addr_to_v4(const struct in6_addr *addr6, int pref64_len, __be32 *addr4, struct
     return true;
 }
 
+#ifdef NKXLAT
+static __always_inline int
+nkxlat_redirect(__u32 ifindex)
+{
+    if (config.is_veth)
+        return bpf_redirect_peer(ifindex, 0);
+    else
+        return bpf_redirect(ifindex, 0);
+}
+#endif
+
 /* ipv4 traffic in from application on this device, needs to be translated to v6 and sent to PLAT */
 static __always_inline int
 clat_handle_v4(struct __sk_buff *skb, bool has_eth)
@@ -807,7 +818,11 @@ clat_handle_v4(struct __sk_buff *skb, bool has_eth)
     }
 #endif
 
+#ifdef NKXLAT
+    ret = nkxlat_redirect(skb->ifindex);
+#else
     ret = bpf_redirect(skb->ifindex, 0);
+#endif
 out:
 #ifndef NKXLAT
     if (ret == TC_ACT_SHOT)
@@ -1544,7 +1559,7 @@ clat_handle_v6(struct __sk_buff *skb, bool has_eth)
 #endif
 
 #ifdef NKXLAT
-    ret = bpf_redirect(skb->ifindex, 0);
+    ret = nkxlat_redirect(skb->ifindex);
 #else
     ret = bpf_redirect(skb->ifindex, BPF_F_INGRESS);
 #endif
