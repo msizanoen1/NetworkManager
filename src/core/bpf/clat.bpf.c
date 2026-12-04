@@ -669,6 +669,8 @@ nkxlat_redirect(__u32 ifindex)
 }
 #endif
 
+static __always_inline __u16 csum_fold_helper(__u32 csum);
+
 /* ipv4 traffic in from application on this device, needs to be translated to v6 and sent to PLAT */
 static __always_inline int
 clat_handle_v4(struct __sk_buff *skb, bool has_eth)
@@ -705,6 +707,26 @@ clat_handle_v4(struct __sk_buff *skb, bool has_eth)
 #ifndef NKXLAT
     if (iph->saddr != config.local_v4.s_addr)
         goto out;
+#endif
+
+#ifdef NKXLAT
+    /* RFC 7915 section 4.1:
+     * DF not set and packet larger than configured lowest IPv6 MTU,
+     * send to splitter for processing.
+     */
+    if (skb->ifindex == config.ifindex && !(iph->frag_off & bpf_htons(1 << 14))
+        && bpf_ntohs(iph->tot_len) > config.splitter_mtu) {
+        if (iph->ttl < 255) {
+            iph->ttl++;
+
+            iph->check = 0;
+            iph->check =
+                csum_fold_helper(bpf_csum_diff((__be32 *) iph, 0, (__be32 *) iph, IP_H_LEN, 0));
+        }
+
+        ret = nkxlat_redirect(config.splitter_ifindex);
+        goto out;
+    }
 #endif
 
     /* At this point we know the packet needs translation. If we can't
@@ -819,7 +841,7 @@ clat_handle_v4(struct __sk_buff *skb, bool has_eth)
 #endif
 
 #ifdef NKXLAT
-    ret = nkxlat_redirect(skb->ifindex);
+    ret = nkxlat_redirect(config.ifindex);
 #else
     ret = bpf_redirect(skb->ifindex, 0);
 #endif
@@ -1559,7 +1581,7 @@ clat_handle_v6(struct __sk_buff *skb, bool has_eth)
 #endif
 
 #ifdef NKXLAT
-    ret = nkxlat_redirect(skb->ifindex);
+    ret = nkxlat_redirect(config.ifindex);
 #else
     ret = bpf_redirect(skb->ifindex, BPF_F_INGRESS);
 #endif

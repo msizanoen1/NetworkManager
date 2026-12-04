@@ -8,6 +8,9 @@ struct clat_config {
 #ifdef NKXLAT
     struct in_addr untranslatable_v4;
     bool           is_veth;
+    __u32          ifindex;
+    __u32          splitter_ifindex;
+    __u32          splitter_mtu;
 #endif
 #ifndef NKXLAT
     struct in6_addr local_v6;
