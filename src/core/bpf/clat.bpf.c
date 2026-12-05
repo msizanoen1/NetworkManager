@@ -662,7 +662,7 @@ v6addr_to_v4(const struct in6_addr *addr6, int pref64_len, __be32 *addr4, struct
 static __always_inline int
 nkxlat_redirect(__u32 ifindex)
 {
-    if (config.is_veth)
+    if (config.use_redirect_peer)
         return bpf_redirect_peer(ifindex, 0);
     else
         return bpf_redirect(ifindex, 0);
@@ -714,7 +714,7 @@ clat_handle_v4(struct __sk_buff *skb, bool has_eth)
      * DF not set and packet larger than configured lowest IPv6 MTU,
      * send to splitter for processing.
      */
-    if (skb->ifindex == config.ifindex && !(iph->frag_off & bpf_htons(1 << 14))
+    if (skb->ifindex == config.system_ifindex && !(iph->frag_off & bpf_htons(1 << 14))
         && bpf_ntohs(iph->tot_len) > config.splitter_mtu) {
         if (iph->ttl < 255) {
             iph->ttl++;
@@ -841,7 +841,7 @@ clat_handle_v4(struct __sk_buff *skb, bool has_eth)
 #endif
 
 #ifdef NKXLAT
-    ret = nkxlat_redirect(config.ifindex);
+    ret = nkxlat_redirect(config.system_ifindex);
 #else
     ret = bpf_redirect(skb->ifindex, 0);
 #endif
@@ -1581,7 +1581,7 @@ clat_handle_v6(struct __sk_buff *skb, bool has_eth)
 #endif
 
 #ifdef NKXLAT
-    ret = nkxlat_redirect(config.ifindex);
+    ret = nkxlat_redirect(config.system_ifindex);
 #else
     ret = bpf_redirect(skb->ifindex, BPF_F_INGRESS);
 #endif

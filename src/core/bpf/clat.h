@@ -7,8 +7,8 @@
 struct clat_config {
 #ifdef NKXLAT
     struct in_addr untranslatable_v4;
-    bool           is_veth;
-    __u32          ifindex;
+    bool           use_redirect_peer;
+    __u32          system_ifindex;
     __u32          splitter_ifindex;
     __u32          splitter_mtu;
 #endif
