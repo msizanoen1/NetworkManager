@@ -24,6 +24,7 @@
 #include <linux/tcp.h>
 #include <linux/udp.h>
 #include <linux/if_ether.h>
+#include <linux/if_packet.h>
 #include <stdbool.h>
 
 #include <bpf/bpf_endian.h>
@@ -660,12 +661,16 @@ v6addr_to_v4(const struct in6_addr *addr6, int pref64_len, __be32 *addr4, struct
 
 #ifdef NKXLAT
 static __always_inline int
-nkxlat_redirect(__u32 ifindex)
+nkxlat_redirect(struct __sk_buff *skb, __u32 ifindex)
 {
-    if (config.use_redirect_peer)
+    if (config.use_redirect_peer) {
+        if (bpf_skb_change_type(skb, PACKET_HOST))
+            return TC_ACT_SHOT;
+
         return bpf_redirect_peer(ifindex, 0);
-    else
+    } else {
         return bpf_redirect(ifindex, 0);
+    }
 }
 #endif
 
@@ -724,7 +729,7 @@ clat_handle_v4(struct __sk_buff *skb, bool has_eth)
                 csum_fold_helper(bpf_csum_diff((__be32 *) iph, 0, (__be32 *) iph, IP_H_LEN, 0));
         }
 
-        ret = nkxlat_redirect(config.splitter_ifindex);
+        ret = nkxlat_redirect(skb, config.splitter_ifindex);
         goto out;
     }
 #endif
@@ -841,7 +846,7 @@ clat_handle_v4(struct __sk_buff *skb, bool has_eth)
 #endif
 
 #ifdef NKXLAT
-    ret = nkxlat_redirect(config.system_ifindex);
+    ret = nkxlat_redirect(skb, config.system_ifindex);
 #else
     ret = bpf_redirect(skb->ifindex, 0);
 #endif
@@ -1581,7 +1586,7 @@ clat_handle_v6(struct __sk_buff *skb, bool has_eth)
 #endif
 
 #ifdef NKXLAT
-    ret = nkxlat_redirect(config.system_ifindex);
+    ret = nkxlat_redirect(skb, config.system_ifindex);
 #else
     ret = bpf_redirect(skb->ifindex, BPF_F_INGRESS);
 #endif
