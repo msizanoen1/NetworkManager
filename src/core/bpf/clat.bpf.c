@@ -664,6 +664,16 @@ static __always_inline int
 nkxlat_redirect(struct __sk_buff *skb, __u32 ifindex)
 {
     if (config.use_redirect_peer) {
+        void          *data_end = SKB_DATA_END(skb);
+        void          *data     = SKB_DATA(skb);
+        struct ethhdr *eth;
+
+        if (!ensure_header(&eth, skb, &data, &data_end, 0))
+            return TC_ACT_SHOT;
+
+        __builtin_memset_inline(eth->h_source, 0, sizeof(eth->h_source));
+        __builtin_memset_inline(eth->h_dest, 0, sizeof(eth->h_dest));
+
         if (bpf_skb_change_type(skb, PACKET_HOST))
             return TC_ACT_SHOT;
 
